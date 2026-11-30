@@ -6,11 +6,41 @@ namespace PostFinanceCheckout\PluginCore\Tests\Transaction;
 
 use PHPUnit\Framework\TestCase;
 use PostFinanceCheckout\PluginCore\Address\Address;
+use PostFinanceCheckout\PluginCore\Customer\CompanyDetails;
+use PostFinanceCheckout\PluginCore\Customer\PersonalDetails;
 use PostFinanceCheckout\PluginCore\SharedKernel\Url;
+use PostFinanceCheckout\PluginCore\Transaction\Transaction;
 use PostFinanceCheckout\PluginCore\Transaction\TransactionContext;
 
 class TransactionContextTest extends TestCase
 {
+    /**
+     * fromTransaction() must carry the billing and shipping identities over
+     * unchanged, so a follow-up transaction keeps the shipping recipient.
+     */
+    public function testFromTransactionCopiesBillingAndShippingIdentities(): void
+    {
+        $billingPersonal = new PersonalDetails(emailAddress: 'billing@example.com', familyName: 'Biller');
+        $billingCompany = new CompanyDetails(organizationName: 'Billing Co');
+        $shippingPersonal = new PersonalDetails(familyName: 'Shipper', givenName: 'Sam');
+        $shippingCompany = new CompanyDetails(organizationName: 'Shipping Co');
+
+        $transaction = new Transaction();
+        $transaction->spaceId = 123;
+        $transaction->billingAddress = new Address();
+        $transaction->shippingAddress = new Address();
+        $transaction->billingPersonalDetails = $billingPersonal;
+        $transaction->billingCompanyDetails = $billingCompany;
+        $transaction->shippingPersonalDetails = $shippingPersonal;
+        $transaction->shippingCompanyDetails = $shippingCompany;
+
+        $context = TransactionContext::fromTransaction($transaction);
+
+        $this->assertSame($billingPersonal, $context->billingPersonalDetails);
+        $this->assertSame($billingCompany, $context->billingCompanyDetails);
+        $this->assertSame($shippingPersonal, $context->shippingPersonalDetails);
+        $this->assertSame($shippingCompany, $context->shippingCompanyDetails);
+    }
     public function testNewFieldsCanBeSet(): void
     {
         $context = new TransactionContext();

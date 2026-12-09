@@ -14,6 +14,8 @@ use PostFinanceCheckout\Sdk\Model\LineItem as SdkLineItem;
 use PostFinanceCheckout\Sdk\Model\TransactionInvoice as SdkTransactionInvoice;
 use PostFinanceCheckout\Sdk\Model\InvoiceSearchResponse as SdkInvoiceSearchResponse;
 use PostFinanceCheckout\Sdk\Service\TransactionInvoicesService as SdkTransactionInvoicesService;
+use PostFinanceCheckout\PluginCore\SharedKernel\SearchFilter;
+use PostFinanceCheckout\PluginCore\SharedKernel\SearchOperator;
 
 class InvoiceGatewayTest extends TestCase
 {
@@ -85,5 +87,23 @@ class InvoiceGatewayTest extends TestCase
 
         $this->assertCount(1, $result);
         $this->assertCount(1, $result->first()->lineItems);
+    }
+
+    public function testSearchForInvoicesOfATransactionThatAreNotCanceled(): void
+    {
+        $response = new SdkInvoiceSearchResponse();
+        $response->setData([$this->sdkInvoice(8)]);
+
+        $this->invoiceService->expects($this->once())
+            ->method('getPaymentTransactionsInvoicesSearch')
+            ->with(1, ['lineItems'], 1, null, 'id:DESC', 'completion.lineItemVersion.transaction.id:1234 -state:"CANCELED"')
+            ->willReturn($response);
+
+        $result = $this->gateway->search(1, new InvoiceSearchCriteria(limit: 1, filters: [
+            'completion.lineItemVersion.transaction.id' => 1234,
+            new SearchFilter('state', SearchOperator::NOT_EQUALS, 'CANCELED'),
+        ]));
+
+        $this->assertCount(1, $result);
     }
 }

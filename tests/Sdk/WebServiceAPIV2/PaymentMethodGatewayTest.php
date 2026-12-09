@@ -12,6 +12,7 @@ use PostFinanceCheckout\PluginCore\PaymentMethod\PaymentMethod;
 use PostFinanceCheckout\PluginCore\PaymentMethod\State;
 use PostFinanceCheckout\PluginCore\Sdk\SdkProvider;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV2\PaymentMethodGateway;
+use PostFinanceCheckout\Sdk\Model\PaymentMethod as SdkPaymentMethod;
 use PostFinanceCheckout\Sdk\Model\PaymentMethodConfiguration as SdkPaymentMethodConfiguration;
 use PostFinanceCheckout\Sdk\Model\CreationEntityState as SdkCreationEntityState;
 use PostFinanceCheckout\Sdk\Model\PaymentMethodConfigurationSearchResponse as SdkPaymentMethodConfigurationSearchResponse;
@@ -50,6 +51,7 @@ class PaymentMethodGatewayTest extends TestCase
         $sdkConfig->setResolvedDescription(['en-US' => 'Pay significantly later']);
         $sdkConfig->setSortOrder(5);
         $sdkConfig->setResolvedImageUrl('http://image.url');
+        $sdkConfig->setPaymentMethod(new SdkPaymentMethod(['id' => 1457546097597]));
 
         // V2: getPaymentMethodConfigurationsId($id, $space)
         $this->service->expects($this->once())
@@ -68,6 +70,7 @@ class PaymentMethodGatewayTest extends TestCase
         $this->assertEquals('Pay significantly later', $result->description->localize('en-US'));
         $this->assertEquals(5, $result->sortOrder);
         $this->assertEquals('http://image.url', $result->imageUrl);
+        $this->assertSame(1457546097597, $result->paymentMethodId);
     }
 
     public function testFetchByIdThrowsExceptionIfNotFound(): void

@@ -16,12 +16,6 @@ use PostFinanceCheckout\PluginCore\Transaction\Invoice\InvoiceCollection;
 use PostFinanceCheckout\PluginCore\Transaction\Invoice\InvoiceGatewayInterface;
 use PostFinanceCheckout\PluginCore\Transaction\Invoice\InvoiceSearchCriteria;
 use PostFinanceCheckout\Sdk\ApiException;
-use PostFinanceCheckout\Sdk\Model\CriteriaOperator as SdkCriteriaOperator;
-use PostFinanceCheckout\Sdk\Model\EntityQuery as SdkEntityQuery;
-use PostFinanceCheckout\Sdk\Model\EntityQueryFilter as SdkEntityQueryFilter;
-use PostFinanceCheckout\Sdk\Model\EntityQueryFilterType as SdkEntityQueryFilterType;
-use PostFinanceCheckout\Sdk\Model\EntityQueryOrderBy as SdkEntityQueryOrderBy;
-use PostFinanceCheckout\Sdk\Model\EntityQueryOrderByType as SdkEntityQueryOrderByType;
 use PostFinanceCheckout\Sdk\Service\TransactionInvoiceService as SdkTransactionInvoiceService;
 
 #[LogContext(domain: 'transaction', subdomain: 'invoice')]
@@ -125,44 +119,12 @@ class InvoiceGateway implements InvoiceGatewayInterface
     {
         $this->logger->debug('Gateway: Searching transaction invoices.', ['spaceId' => $spaceId]);
 
-        $query = new SdkEntityQuery();
-
-        if ($criteria->limit !== null) {
-            $query->setNumberOfEntities($criteria->limit);
-        }
-
-        if ($criteria->sortField !== null) {
-            $orderBy = new SdkEntityQueryOrderBy();
-            $orderBy->setFieldName($criteria->sortField);
-            $orderBy->setSorting(
-                strtoupper($criteria->sortOrder ?? 'DESC') === 'ASC'
-                    ? SdkEntityQueryOrderByType::ASC
-                    : SdkEntityQueryOrderByType::DESC,
-            );
-            $query->setOrderBys([$orderBy]);
-        }
-
-        if (!empty($criteria->filters)) {
-            $filters = [];
-            foreach ($criteria->filters as $field => $value) {
-                $leaf = new SdkEntityQueryFilter();
-                $leaf->setFieldName($field);
-                /** @var mixed $value */
-                $leaf->setValue($value);
-                $leaf->setOperator(SdkCriteriaOperator::EQUALS);
-                $leaf->setType(SdkEntityQueryFilterType::LEAF);
-                $filters[] = $leaf;
-            }
-
-            if (count($filters) === 1) {
-                $query->setFilter($filters[0]);
-            } else {
-                $root = new SdkEntityQueryFilter();
-                $root->setType(SdkEntityQueryFilterType::_AND);
-                $root->setChildren($filters);
-                $query->setFilter($root);
-            }
-        }
+        $query = EntityQueryBuilder::build(
+            $criteria->limit,
+            $criteria->sortField,
+            $criteria->sortOrder,
+            $criteria->filters,
+        );
 
         try {
             $results = $this->transactionInvoiceService->search($spaceId, $query);

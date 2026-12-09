@@ -7,7 +7,7 @@ use Stringable;
 
 // 📖 Concept documentation: See docs/examples/Common/README.md
 
-class SimpleLogger implements \PostFinanceCheckout\PluginCore\Log\LoggerInterface
+class SimpleLogger implements LoggerInterface
 {
     public function emergency(Stringable|string $message, array $context = []): void
     {
@@ -53,10 +53,5 @@ class SimpleLogger implements \PostFinanceCheckout\PluginCore\Log\LoggerInterfac
     public function log($level, Stringable|string $message, array $context = []): void
     {
         echo "[$level] $message\n";
-    }
-
-    public function __toString(): string
-    {
-        return self::class;
     }
 }

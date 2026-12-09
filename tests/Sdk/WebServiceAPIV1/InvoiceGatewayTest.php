@@ -9,8 +9,14 @@ use PHPUnit\Framework\TestCase;
 use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
 use PostFinanceCheckout\PluginCore\Sdk\SdkProvider;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\InvoiceGateway;
+use PostFinanceCheckout\PluginCore\SharedKernel\SearchFilter;
+use PostFinanceCheckout\PluginCore\SharedKernel\SearchOperator;
 use PostFinanceCheckout\PluginCore\Transaction\Invoice\Exception\InvoiceException;
+use PostFinanceCheckout\PluginCore\Transaction\Invoice\InvoiceSearchCriteria;
 use PostFinanceCheckout\Sdk\ApiException;
+use PostFinanceCheckout\Sdk\Model\CriteriaOperator as SdkCriteriaOperator;
+use PostFinanceCheckout\Sdk\Model\EntityQuery as SdkEntityQuery;
+use PostFinanceCheckout\Sdk\Model\EntityQueryFilterType as SdkEntityQueryFilterType;
 use PostFinanceCheckout\Sdk\Model\LineItem as SdkLineItem;
 use PostFinanceCheckout\Sdk\Model\TransactionInvoice as SdkTransactionInvoice;
 use PostFinanceCheckout\Sdk\Service\TransactionInvoiceService as SdkTransactionInvoiceService;
@@ -90,5 +96,29 @@ class InvoiceGatewayTest extends TestCase
         $this->expectExceptionMessage('Transaction invoice 999 not found in space 1.');
 
         $this->gateway->get(1, 999);
+    }
+
+    public function testSearchForInvoicesOfATransactionThatAreNotCanceled(): void
+    {
+        $captured = null;
+        $this->invoiceService->expects($this->once())->method('search')
+            ->willReturnCallback(function (int $spaceId, SdkEntityQuery $query) use (&$captured): array {
+                $captured = $query;
+                return [$this->sdkInvoice(7)];
+            });
+
+        $result = $this->gateway->search(1, new InvoiceSearchCriteria(filters: [
+            'completion.lineItemVersion.transaction.id' => 1234,
+            new SearchFilter('state', SearchOperator::NOT_EQUALS, 'CANCELED'),
+        ]));
+
+        $this->assertCount(1, $result);
+        $this->assertSame(SdkEntityQueryFilterType::_AND, $captured->getFilter()->getType());
+        [$transaction, $state] = $captured->getFilter()->getChildren();
+        $this->assertSame(SdkCriteriaOperator::EQUALS, $transaction->getOperator());
+        $this->assertSame(1234, $transaction->getValue());
+        $this->assertSame('state', $state->getFieldName());
+        $this->assertSame(SdkCriteriaOperator::NOT_EQUALS, $state->getOperator());
+        $this->assertSame('CANCELED', $state->getValue());
     }
 }

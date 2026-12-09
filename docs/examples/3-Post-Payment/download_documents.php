@@ -19,8 +19,10 @@ use PostFinanceCheckout\PluginCore\Examples\Common\TransactionIdLoader;
 use PostFinanceCheckout\PluginCore\LineItem\LineItemConsistencyService;
 use PostFinanceCheckout\PluginCore\Refund\RefundService;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\DocumentGateway;
+use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\InvoiceGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\RefundGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\TransactionGateway;
+use PostFinanceCheckout\PluginCore\Transaction\Invoice\InvoiceService;
 use PostFinanceCheckout\PluginCore\Transaction\TransactionService;
 
 // 📖 Concept documentation: See docs/3-Post-Payment/Document.md
@@ -123,8 +125,9 @@ try {
     $consistencyService = new LineItemConsistencyService($settings, $logger);
     $transactionService = new TransactionService($transactionGateway, $consistencyService, $logger);
     $refundGateway = new RefundGateway($sdkProvider, $logger);
+    $invoiceService = new InvoiceService(new InvoiceGateway($sdkProvider, $logger), $logger);
 
-    $refundService = new RefundService($refundGateway, $transactionService, $logger);
+    $refundService = new RefundService($refundGateway, $transactionService, $invoiceService, $logger);
 
     // Use PluginCore RefundService to find refunds
     $refunds = $refundService->getRefunds((int)$spaceId, (int)$transactionId);

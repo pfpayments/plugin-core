@@ -22,14 +22,18 @@ namespace MyPlugin\ExampleRefundImplementation;
  */
 
 use PostFinanceCheckout\PluginCore\Examples\Common\TransactionIdLoader;
+use PostFinanceCheckout\PluginCore\LineItem\LineItem;
 use PostFinanceCheckout\PluginCore\LineItem\LineItemConsistencyService;
 use PostFinanceCheckout\PluginCore\Refund\LineItem\RefundLineItem;
 use PostFinanceCheckout\PluginCore\Refund\LineItem\RefundLineItemCollection;
+use PostFinanceCheckout\PluginCore\Refund\RefundCalculator;
 use PostFinanceCheckout\PluginCore\Refund\RefundContext;
 use PostFinanceCheckout\PluginCore\Refund\RefundService;
 use PostFinanceCheckout\PluginCore\Refund\Type;
+use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\InvoiceGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\RefundGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV1\TransactionGateway;
+use PostFinanceCheckout\PluginCore\Transaction\Invoice\InvoiceService;
 use PostFinanceCheckout\PluginCore\Transaction\TransactionService;
 use PostFinanceCheckout\PluginCore\Refund\Exception\InvalidRefundException;
 
@@ -64,9 +68,13 @@ $transactionService = new TransactionService(
     $logger
 );
 
+// Refunds are checked against what is left on the transaction, which the invoice describes.
+$invoiceService = new InvoiceService(new InvoiceGateway($sdkProvider, $logger), $logger);
+
 $refundService = new RefundService(
     $refundGateway,
     $transactionService,
+    $invoiceService,
     $logger
 );
 
@@ -95,7 +103,7 @@ function list_refunds(RefundService $service, int $spaceId, int $transactionId)
             return;
         }
         foreach ($refunds as $refund) {
-            echo " > Refund ID: {$refund->id}, Amount: {$refund->amount}, State: {$refund->state->value}\n";
+            echo " > Refund ID: {$refund->id}, Amount: {$refund->amount} {$refund->currency}, State: {$refund->state->value}\n";
             // Failed refunds carry the localized failure reason reported by the PostFinanceCheckout Portal.
             if ($refund->failureReason !== null) {
                 echo "   Failure Reason: " . $refund->failureReason->localize('en-US') . "\n";
@@ -147,10 +155,11 @@ try {
 // Test a partial refund as a price-reduction adjustment (no stock returned).
 echo "\n--- TEST 2: Partial Refund (Price Reduction on Swiss Watch) ---\n";
 
-// Find 'sku-123'
+// Find 'sku-123' among what is left to refund, not in the original cart:
+// after a partial capture or an earlier refund, the original line no longer applies.
 $targetSku = 'sku-123';
 $targetItem = null;
-foreach ($transaction->lineItems as $item) {
+foreach ($refundService->getRefundableLineItems((int)$spaceId, $transactionId) as $item) {
     if ($item->sku === $targetSku) {
         $targetItem = $item;
         break;
@@ -160,10 +169,14 @@ foreach ($transaction->lineItems as $item) {
 if ($targetItem) {
     echo "Found target item (sku-123) with Quantity: {$targetItem->quantity}\n";
 
-    // We want to refund a fixed amount, say 20.00 total for this line item.
-    // Let's assume we want to refund 10.00 per unit.
+    // Reduce the price of every unit by 10.00, without returning stock.
     $unitReduction = 10.00;
-    $totalRefundAmount = $targetItem->quantity * $unitReduction;
+    $refundLineItem = new RefundLineItem(
+        uniqueId: $targetItem->uniqueId,
+        returnedQuantity: 0, // Not returning stock, just reducing price.
+        unitPriceReduction: $unitReduction, // 10.00 * 2 items = 20.00 total.
+    );
+    $totalRefundAmount = RefundCalculator::calculateReduction($targetItem, $refundLineItem, $transaction->currency ?? 'EUR');
 
     echo "Calculated Refund: $unitReduction per unit * {$targetItem->quantity} units = $totalRefundAmount\n";
 
@@ -172,13 +185,7 @@ if ($targetItem) {
         amount: $totalRefundAmount,
         merchantReference: 'partial-refund-test',
         type: Type::MERCHANT_INITIATED_ONLINE,
-        lineItems: new RefundLineItemCollection(
-            new RefundLineItem(
-                uniqueId: $targetItem->uniqueId,
-                returnedQuantity: 0, // Not returning stock, just reducing price.
-                unitPriceReduction: $unitReduction, // 10.00 * 2 items = 20.00 total.
-            ),
-        ),
+        lineItems: new RefundLineItemCollection($refundLineItem),
     );
 
     try {
@@ -203,7 +210,7 @@ if ($targetItem) {
         $problems[] = $e->getMessage();
     }
 } else {
-    echo "SKIPPED: Target item 'sku-123' not found in transaction.\n";
+    echo "SKIPPED: Target item 'sku-123' is not left to refund on the transaction.\n";
 }
 
 // Test refunding the entire remaining balance of the transaction.
@@ -241,7 +248,7 @@ if (isset($lastRefundId)) {
         $refund = $refundService->findById((int)$spaceId, $lastRefundId);
         echo "SUCCESS: Fetched Refund $lastRefundId directly.\n";
         echo " > Transaction ID: {$refund->transactionId} (resolved from the API payload)\n";
-        echo " > Amount: {$refund->amount}, State: {$refund->state->value}\n";
+        echo " > Amount: {$refund->amount} {$refund->currency}, State: {$refund->state->value}\n";
         // null means the API did not report it; an empty list means it reported none.
         echo " > Line items:         " . ($refund->lineItems === null ? 'not reported' : count($refund->lineItems)) . "\n";
         echo " > Reduced line items: " . ($refund->reducedLineItems === null ? 'not reported' : count($refund->reducedLineItems)) . "\n";
@@ -256,8 +263,8 @@ if (isset($lastRefundId)) {
     echo "SKIPPED: No refund was created in the previous steps.\n";
 }
 
-// Show what is still refundable: the service resolves this from the latest
-// successful refund's post-refund cart state (or the original cart if none).
+// Show what is still refundable: what is left after the latest refund that has
+// not failed, otherwise the invoice, otherwise the original cart.
 echo "\n--- TEST 5: Remaining Refundable Line Items ---\n";
 try {
     $refundable = $refundService->getRefundableLineItems((int)$spaceId, $transactionId);
@@ -267,7 +274,9 @@ try {
         echo " > Nothing left to refund.\n";
     }
     foreach ($refundable as $item) {
-        echo " > Refundable: {$item->name} ({$item->amountIncludingTax}, qty {$item->quantity})\n";
+        // Discount lines are listed too: refund them together with the products.
+        $label = $item->type === LineItem::TYPE_DISCOUNT ? ' [discount]' : '';
+        echo " > Refundable: {$item->name}{$label} ({$item->amountIncludingTax}, qty {$item->quantity})\n";
     }
     expect(
         $problems,

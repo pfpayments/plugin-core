@@ -8,16 +8,24 @@ use PHPUnit\Framework\TestCase;
 use PostFinanceCheckout\PluginCore\Address\Address;
 use PostFinanceCheckout\PluginCore\Customer\CompanyDetails;
 use PostFinanceCheckout\PluginCore\Customer\PersonalDetails;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
 use PostFinanceCheckout\PluginCore\SharedKernel\Url;
+use PostFinanceCheckout\PluginCore\Transaction\Exception\TransactionException;
 use PostFinanceCheckout\PluginCore\Transaction\Transaction;
 use PostFinanceCheckout\PluginCore\Transaction\TransactionContext;
 
 class TransactionContextTest extends TestCase
 {
+    public function testAutoConfirmationIsOffByDefault(): void
+    {
+        $this->assertFalse((new TransactionContext())->autoConfirmationEnabled);
+    }
+
     public function testFromTransactionCarriesCustomerIdOver(): void
     {
         $transaction = new Transaction();
         $transaction->spaceId = 123;
+        $transaction->currency = new CurrencyCode('CHF');
         $transaction->billingAddress = new Address();
         $transaction->customerId = 'CUST-001';
 
@@ -38,6 +46,7 @@ class TransactionContextTest extends TestCase
 
         $transaction = new Transaction();
         $transaction->spaceId = 123;
+        $transaction->currency = new CurrencyCode('CHF');
         $transaction->billingAddress = new Address();
         $transaction->shippingAddress = new Address();
         $transaction->billingPersonalDetails = $billingPersonal;
@@ -61,6 +70,7 @@ class TransactionContextTest extends TestCase
     {
         $transaction = new Transaction();
         $transaction->spaceId = 123;
+        $transaction->currency = new CurrencyCode('CHF');
         $transaction->billingAddress = new Address();
         $transaction->shippingAddress = new Address();
         $transaction->metaData = ['shopPaymentMethodId' => '6001'];
@@ -68,6 +78,31 @@ class TransactionContextTest extends TestCase
         $context = TransactionContext::fromTransaction($transaction);
 
         $this->assertSame(['shopPaymentMethodId' => '6001'], $context->metaData);
+    }
+
+    public function testFromTransactionCopiesTheLanguage(): void
+    {
+        $transaction = new Transaction();
+        $transaction->spaceId = 123;
+        $transaction->currency = new CurrencyCode('CHF');
+        $transaction->billingAddress = new Address();
+        $transaction->language = 'de-CH';
+
+        $context = TransactionContext::fromTransaction($transaction);
+
+        $this->assertSame('de-CH', $context->language);
+    }
+
+    public function testFromTransactionFallsBackToEnglishWithoutALanguage(): void
+    {
+        $transaction = new Transaction();
+        $transaction->spaceId = 123;
+        $transaction->currency = new CurrencyCode('CHF');
+        $transaction->billingAddress = new Address();
+
+        $context = TransactionContext::fromTransaction($transaction);
+
+        $this->assertSame('en-US', $context->language);
     }
 
     /**
@@ -78,12 +113,25 @@ class TransactionContextTest extends TestCase
     {
         $transaction = new Transaction();
         $transaction->spaceId = 123;
+        $transaction->currency = new CurrencyCode('CHF');
         $transaction->billingAddress = new Address();
         $transaction->billingPersonalDetails = new PersonalDetails(emailAddress: 'guest@example.com');
 
         $context = TransactionContext::fromTransaction($transaction);
 
         $this->assertNull($context->customerId);
+    }
+
+    public function testFromTransactionRejectsATransactionWithoutACurrency(): void
+    {
+        $transaction = new Transaction();
+        $transaction->id = 456;
+        $transaction->spaceId = 123;
+
+        $this->expectException(TransactionException::class);
+        $this->expectExceptionMessage('Transaction 456 reports no currency.');
+
+        TransactionContext::fromTransaction($transaction);
     }
 
     public function testNewFieldsCanBeSet(): void
@@ -126,6 +174,16 @@ class TransactionContextTest extends TestCase
         $this->assertSame('Standard Shipping', $context->shippingMethod);
     }
 
+    public function testSanitizeRemovesInvisibleCharactersFromShippingMethod(): void
+    {
+        $context = new TransactionContext();
+        $context->shippingMethod = "Standard\u{200B} Shipping";
+
+        $context->sanitize();
+
+        $this->assertSame('Standard Shipping', $context->shippingMethod);
+    }
+
     public function testSanitizeTruncatesShippingMethod(): void
     {
         $context = new TransactionContext();
@@ -141,7 +199,7 @@ class TransactionContextTest extends TestCase
         $context->spaceId = 1;
         $context->merchantReference = 'ORDER-123';
         $context->customerId = 'CUST-001';
-        $context->currencyCode = 'EUR';
+        $context->currencyCode = new CurrencyCode('EUR');
         $context->language = 'en-US';
         $context->successUrl = new Url('http://localhost/success');
         $context->failedUrl = new Url('http://localhost/failed');

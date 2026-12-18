@@ -17,6 +17,8 @@ use PostFinanceCheckout\Sdk\Model\DeliveryIndication as SdkDeliveryIndication;
 use PostFinanceCheckout\Sdk\Model\EntityQuery as SdkEntityQuery;
 use PostFinanceCheckout\Sdk\Model\EntityQueryFilter as SdkEntityQueryFilter;
 use PostFinanceCheckout\Sdk\Model\EntityQueryFilterType as SdkEntityQueryFilterType;
+use PostFinanceCheckout\Sdk\Model\EntityQueryOrderBy as SdkEntityQueryOrderBy;
+use PostFinanceCheckout\Sdk\Model\EntityQueryOrderByType as SdkEntityQueryOrderByType;
 use PostFinanceCheckout\Sdk\Service\DeliveryIndicationService as SdkDeliveryIndicationService;
 
 /**
@@ -60,9 +62,15 @@ class DeliveryIndicationGateway implements DeliveryIndicationGatewayInterface
         $filter->setFieldName('transaction.id');
         $filter->setValue($transactionId);
 
+        // Each capture raises its own delivery indication; the newest one belongs to the
+        // latest capture, which decides the transaction's outcome.
+        $orderBy = new SdkEntityQueryOrderBy();
+        $orderBy->setFieldName('id');
+        $orderBy->setSorting(SdkEntityQueryOrderByType::DESC);
+
         $query = new SdkEntityQuery();
         $query->setFilter($filter);
-        // A transaction has at most one delivery indication.
+        $query->setOrderBys([$orderBy]);
         $query->setNumberOfEntities(1);
 
         $this->logger->debug('Calling delivery indication operation.', ['operation' => $operation] + $context);

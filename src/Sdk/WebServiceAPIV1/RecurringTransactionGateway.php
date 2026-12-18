@@ -9,6 +9,7 @@ use PostFinanceCheckout\PluginCore\Log\LogContext;
 use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
 use PostFinanceCheckout\PluginCore\Sdk\SdkProvider;
 use PostFinanceCheckout\PluginCore\Sdk\TransactionMapperTrait;
+use PostFinanceCheckout\PluginCore\SharedKernel\RequestHeaderAwareTrait;
 use PostFinanceCheckout\PluginCore\Transaction\Exception\TransactionException;
 use PostFinanceCheckout\PluginCore\Transaction\RecurringTransactionGatewayInterface;
 use PostFinanceCheckout\PluginCore\Transaction\Transaction;
@@ -23,12 +24,8 @@ use PostFinanceCheckout\Sdk\Service\TransactionService as SdkTransactionService;
 class RecurringTransactionGateway implements RecurringTransactionGatewayInterface
 {
     use DomainLoggerTrait;
+    use RequestHeaderAwareTrait;
     use TransactionMapperTrait;
-
-    /**
-     * @var SdkTransactionService The SDK transaction service.
-     */
-    private SdkTransactionService $transactionService;
 
     /**
      * RecurringTransactionGateway constructor.
@@ -37,11 +34,10 @@ class RecurringTransactionGateway implements RecurringTransactionGatewayInterfac
      * @param LoggerInterface $logger The logger instance.
      */
     public function __construct(
-        private readonly SdkProvider $sdkProvider,
+        private SdkProvider $sdkProvider,
         LoggerInterface $logger,
     ) {
         $this->initializeLogger($logger);
-        $this->transactionService = $this->sdkProvider->getService(SdkTransactionService::class);
     }
 
     /**
@@ -60,7 +56,7 @@ class RecurringTransactionGateway implements RecurringTransactionGatewayInterfac
         ]);
 
         try {
-            $sdkTransaction = $this->transactionService->processWithoutUserInteraction($spaceId, $transactionId);
+            $sdkTransaction = $this->sdkProvider->getService(SdkTransactionService::class)->processWithoutUserInteraction($spaceId, $transactionId);
             $this->logger->debug("Recurring payment processed successfully.", [
                 'transactionId' => $transactionId,
                 'spaceId' => $spaceId,

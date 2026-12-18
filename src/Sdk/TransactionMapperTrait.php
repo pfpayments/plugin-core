@@ -8,6 +8,7 @@ use PostFinanceCheckout\PluginCore\Address\Address;
 use PostFinanceCheckout\PluginCore\Customer\CompanyDetails;
 use PostFinanceCheckout\PluginCore\Customer\Gender;
 use PostFinanceCheckout\PluginCore\Customer\PersonalDetails;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
 use PostFinanceCheckout\PluginCore\Localization\LocalizedString;
 use PostFinanceCheckout\PluginCore\Transaction\State as StateEnum;
 use PostFinanceCheckout\PluginCore\Transaction\Transaction;
@@ -118,7 +119,9 @@ trait TransactionMapperTrait
             $domain->metaData[(string) $key] = (string) $value;
         }
         $domain->customerId = $sdkTransaction->getCustomerId();
-        $domain->currency = $sdkTransaction->getCurrency();
+        $domain->language = $sdkTransaction->getLanguage();
+        $currency = $sdkTransaction->getCurrency();
+        $domain->currency = $currency !== null ? new CurrencyCode($currency) : null;
 
         $domain->authorizedAmount = $sdkTransaction->getAuthorizationAmount();
         $domain->refundedAmount = $sdkTransaction->getRefundedAmount();

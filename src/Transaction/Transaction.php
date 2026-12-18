@@ -7,10 +7,12 @@ namespace PostFinanceCheckout\PluginCore\Transaction;
 use PostFinanceCheckout\PluginCore\Address\Address;
 use PostFinanceCheckout\PluginCore\Customer\CompanyDetails;
 use PostFinanceCheckout\PluginCore\Customer\PersonalDetails;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
 use PostFinanceCheckout\PluginCore\LineItem\LineItem;
 use PostFinanceCheckout\PluginCore\Localization\LocalizedString;
 use PostFinanceCheckout\PluginCore\SharedKernel\JsonStringableTrait;
 use PostFinanceCheckout\PluginCore\Token\Token;
+use PostFinanceCheckout\PluginCore\Transaction\Exception\TransactionException;
 
 /**
  * Domain object representing a Transaction.
@@ -56,9 +58,10 @@ class Transaction
     public ?\DateTimeImmutable $createdOn = null;
 
     /**
-     * @var string|null The currency code.
+     * @var CurrencyCode|null The currency, or null when the API reported none. Use
+     *      {@see requireCurrency()} where you cannot continue without it.
      */
-    public ?string $currency = null;
+    public ?CurrencyCode $currency = null;
 
     /**
      * @var string|null The customer ID.
@@ -86,6 +89,11 @@ class Transaction
      * @var int The transaction ID.
      */
     public int $id;
+
+    /**
+     * @var string|null The language the customer sees, as an IETF BCP 47 tag (e.g. 'de-CH').
+     */
+    public ?string $language = null;
 
     /**
      * @var list<LineItem> The line items (Validation).
@@ -160,4 +168,17 @@ class Transaction
      * @var int|null The version number required for optimistic locking (Read-Modify-Write). Nullable for newly created, unsaved transactions.
      */
     public ?int $version = null;
+
+    /**
+     * Returns the currency, for code that cannot continue without it.
+     *
+     * @throws TransactionException If the API reported no currency.
+     */
+    public function requireCurrency(): CurrencyCode
+    {
+        return $this->currency ?? throw new TransactionException(
+            "Transaction {$this->id} reports no currency.",
+            new LocalizedString("The transaction has no currency."),
+        );
+    }
 }

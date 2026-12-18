@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace PostFinanceCheckout\PluginCore\Transaction\Invoice;
 
+use PostFinanceCheckout\PluginCore\SharedKernel\RequestHeaderAwareInterface;
+
 /**
  * Read-only gateway for transaction invoices.
  */
-interface InvoiceGatewayInterface
+interface InvoiceGatewayInterface extends RequestHeaderAwareInterface
 {
     /**
      * Finds a transaction invoice by ID.

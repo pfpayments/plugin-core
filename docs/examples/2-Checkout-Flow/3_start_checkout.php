@@ -5,6 +5,7 @@ namespace MyPlugin\ExampleCheckoutImplementation;
 use PostFinanceCheckout\PluginCore\Address\Address;
 use PostFinanceCheckout\PluginCore\Customer\PersonalDetails;
 use PostFinanceCheckout\PluginCore\Examples\Common\FilePersistence;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
 use PostFinanceCheckout\PluginCore\LineItem\LineItem;
 use PostFinanceCheckout\PluginCore\LineItem\LineItemCollection;
 use PostFinanceCheckout\PluginCore\LineItem\LineItemConsistencyService;
@@ -32,7 +33,7 @@ $persistence = $common['persistence'];
 // Initialize the core services needed for the transaction.
 $gateway = new TransactionGateway($sdkProvider, $logger, $settings);
 $consistency = new LineItemConsistencyService($settings, $logger);
-$service = new TransactionService($gateway, $consistency, $logger);
+$service = new TransactionService($gateway, $consistency, $settings, $logger);
 
 // Initialize the session by clearing any existing session data.
 $sessionFile = __DIR__ . '/session.json';
@@ -47,7 +48,7 @@ echo "Building Cart (1x Swiss Watch)...\n";
 $context = new TransactionContext();
 $context->spaceId = (int)$spaceId;
 $context->merchantReference = 'DEMO-' . uniqid();
-$context->currencyCode = 'CHF';
+$context->currencyCode = new CurrencyCode('CHF');
 $context->language = 'en-US';
 // Your shop's ID for a customer with an account: the token created below is
 // linked to this customer. Leave customerId null for a guest checkout.
@@ -113,7 +114,11 @@ echo "Sending to PostFinanceCheckout...\n";
 try {
     // Execute the upsert operation.
     // The persistence object is used to store the transaction ID for subsequent steps.
-    $transaction = $service->upsert($context, $persistence);
+    // withHeader() returns a copy of the service whose API calls carry the header.
+    // $service itself sends no extra header.
+    $transaction = $service
+        ->withHeader('x-example-header', 'example-value')
+        ->upsert($context, $persistence);
 
     echo "\n[SUCCESS] Transaction Created: " . $transaction->id . "\n";
     echo "State: " . $transaction->state->value . "\n";

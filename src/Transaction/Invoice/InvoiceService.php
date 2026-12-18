@@ -7,6 +7,8 @@ namespace PostFinanceCheckout\PluginCore\Transaction\Invoice;
 use PostFinanceCheckout\PluginCore\Log\DomainLoggerTrait;
 use PostFinanceCheckout\PluginCore\Log\LogContext;
 use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
+use PostFinanceCheckout\PluginCore\SharedKernel\RequestHeaderAwareInterface;
+use PostFinanceCheckout\PluginCore\SharedKernel\RequestHeaderAwareTrait;
 
 /**
  * Domain-facing service for reading transaction invoices.
@@ -18,9 +20,10 @@ use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
  * exceptions that are already domain exceptions.
  */
 #[LogContext(domain: 'invoice')]
-class InvoiceService
+class InvoiceService implements RequestHeaderAwareInterface
 {
     use DomainLoggerTrait;
+    use RequestHeaderAwareTrait;
 
     /**
      * @param InvoiceGatewayInterface $invoiceGateway The gateway to delegate to.

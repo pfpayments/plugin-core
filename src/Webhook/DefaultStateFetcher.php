@@ -11,8 +11,10 @@ use PostFinanceCheckout\PluginCore\Settings\Settings;
 use PostFinanceCheckout\PluginCore\Webhook\Exception\CommandException;
 use PostFinanceCheckout\Sdk\Service\DeliveryIndicationsService;
 use PostFinanceCheckout\Sdk\Service\ManualTasksService;
+use PostFinanceCheckout\Sdk\Service\PaymentMethodConfigurationsService;
 use PostFinanceCheckout\Sdk\Service\RefundsService;
 use PostFinanceCheckout\Sdk\Service\TokensService;
+use PostFinanceCheckout\Sdk\Service\TokenVersionsService;
 use PostFinanceCheckout\Sdk\Service\TransactionCompletionsService;
 use PostFinanceCheckout\Sdk\Service\TransactionInvoicesService;
 use PostFinanceCheckout\Sdk\Service\TransactionsService;
@@ -43,10 +45,18 @@ class DefaultStateFetcher implements StateFetcherInterface
      * @param Request $request The incoming request object.
      * @param int $entityId The ID of the entity.
      * @return string The resolved state.
+     * @throws \InvalidArgumentException If the webhook comes from a space this shop does not use.
      * @throws \Exception If the state cannot be fetched or validation fails.
      */
     public function fetchState(Request $request, int $entityId): string
     {
+        // A valid signature proves who sent the webhook, not that it is about this shop:
+        // the webhooks of every other space are correctly signed too.
+        $spaceId = (int) $request->get('spaceId');
+        if (!$this->isConfiguredSpace($spaceId)) {
+            throw new \InvalidArgumentException("The webhook comes from space $spaceId, which this shop does not use.");
+        }
+
         // Resolve signature header to determine if state is securely signed.
         $signatureHeader = $request->getHeader('x-signature', );
 
@@ -90,6 +100,7 @@ class DefaultStateFetcher implements StateFetcherInterface
             try {
                 return $this->fetchStateFromApi(
                     $serviceClass,
+                    $spaceId,
                     $entityId,
                 );
             } catch (\Exception $e) {
@@ -111,25 +122,28 @@ class DefaultStateFetcher implements StateFetcherInterface
      * Helper to dynamically fetch the remote state from the PostFinanceCheckout Portal API.
      *
      * @param class-string<object> $serviceClass The SDK service class name.
+     * @param int $spaceId The space the entity belongs to.
      * @param int $entityId The ID of the entity.
      * @return string The resolved remote state.
      */
-    private function fetchStateFromApi(string $serviceClass, int $entityId): string
+    private function fetchStateFromApi(string $serviceClass, int $spaceId, int $entityId): string
     {
         // Instantiate the service dynamically and perform the read operation.
         $service = $this->sdkProvider->getService($serviceClass, );
 
         if (method_exists($service, 'read', )) {
             $result = $service->read(
-                $this->settings->getSpaceId(),
+                $spaceId,
                 $entityId,
             );
         } else {
             $methodName = match ($serviceClass) {
                 DeliveryIndicationsService::class => 'getPaymentDeliveryIndicationsId',
                 ManualTasksService::class => 'getManualTasksId',
+                PaymentMethodConfigurationsService::class => 'getPaymentMethodConfigurationsId',
                 RefundsService::class => 'getPaymentRefundsId',
                 TokensService::class => 'getPaymentTokensId',
+                TokenVersionsService::class => 'getPaymentTokenVersionsId',
                 TransactionsService::class => 'getPaymentTransactionsId',
                 TransactionCompletionsService::class => 'getPaymentTransactionsCompletionsId',
                 TransactionInvoicesService::class => 'getPaymentTransactionsInvoicesId',
@@ -139,7 +153,7 @@ class DefaultStateFetcher implements StateFetcherInterface
 
             $result = $service->$methodName(
                 $entityId,
-                $this->settings->getSpaceId(),
+                $spaceId,
             );
         }
 
@@ -158,8 +172,10 @@ class DefaultStateFetcher implements StateFetcherInterface
         return match ($technicalName) {
             'DeliveryIndication' => DeliveryIndicationsService::class,
             'ManualTask' => ManualTasksService::class,
+            'PaymentMethodConfiguration' => PaymentMethodConfigurationsService::class,
             'Refund' => RefundsService::class,
             'Token' => TokensService::class,
+            'TokenVersion' => TokenVersionsService::class,
             'Transaction' => TransactionsService::class,
             'TransactionCompletion' => TransactionCompletionsService::class,
             'TransactionInvoice' => TransactionInvoicesService::class,
@@ -169,5 +185,19 @@ class DefaultStateFetcher implements StateFetcherInterface
                 new LocalizedString('Legacy state fetching not supported for this entity type.'),
             ),
         };
+    }
+
+    /**
+     * Whether the shop uses the space a webhook comes from.
+     *
+     * Override it when the shop uses several spaces, such as one per website: accept each of
+     * them, or the webhooks of the others are ignored.
+     *
+     * @param int $spaceId The space ID in the webhook's payload.
+     * @return bool True to process the webhook, false to ignore it.
+     */
+    protected function isConfiguredSpace(int $spaceId): bool
+    {
+        return $spaceId === $this->settings->getSpaceId();
     }
 }

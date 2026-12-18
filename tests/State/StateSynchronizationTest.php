@@ -13,6 +13,7 @@ use PostFinanceCheckout\PluginCore\Refund\State as PluginCoreRefundState;
 use PostFinanceCheckout\PluginCore\Token\Version\State as PluginCoreTokenVersionState;
 use PostFinanceCheckout\PluginCore\Transaction\Completion\State as PluginCoreTransactionCompletionState;
 use PostFinanceCheckout\PluginCore\Transaction\Invoice\State as PluginCoreTransactionInvoiceState;
+use PostFinanceCheckout\PluginCore\Transaction\LineItemVersion\State as PluginCoreTransactionLineItemVersionState;
 use PostFinanceCheckout\PluginCore\Transaction\State as PluginCoreTransactionState;
 use PostFinanceCheckout\PluginCore\Transaction\Void\State as PluginCoreTransactionVoidState;
 use PostFinanceCheckout\Sdk\Model\CreationEntityState as SdkCreationEntityState;
@@ -22,6 +23,7 @@ use PostFinanceCheckout\Sdk\Model\RefundState as SdkRefundState;
 use PostFinanceCheckout\Sdk\Model\TokenVersionState as SdkTokenVersionState;
 use PostFinanceCheckout\Sdk\Model\TransactionCompletionState as SdkTransactionCompletionState;
 use PostFinanceCheckout\Sdk\Model\TransactionInvoiceState as SdkTransactionInvoiceState;
+use PostFinanceCheckout\Sdk\Model\TransactionLineItemVersionState as SdkTransactionLineItemVersionState;
 use PostFinanceCheckout\Sdk\Model\TransactionState as SdkTransactionState;
 use PostFinanceCheckout\Sdk\Model\TransactionVoidState as SdkTransactionVoidState;
 
@@ -70,6 +72,10 @@ class StateSynchronizationTest extends TestCase
             'Transaction Invoice States' => [
                 SdkTransactionInvoiceState::class,
                 PluginCoreTransactionInvoiceState::class,
+            ],
+            'Transaction Line Item Version States' => [
+                SdkTransactionLineItemVersionState::class,
+                PluginCoreTransactionLineItemVersionState::class,
             ],
             'Transaction Void States' => [
                 SdkTransactionVoidState::class,

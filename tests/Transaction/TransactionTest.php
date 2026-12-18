@@ -5,11 +5,32 @@ declare(strict_types=1);
 namespace PostFinanceCheckout\PluginCore\Tests\Transaction;
 
 use PHPUnit\Framework\TestCase;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
+use PostFinanceCheckout\PluginCore\Transaction\Exception\TransactionException;
 use PostFinanceCheckout\PluginCore\Transaction\Transaction;
 use PostFinanceCheckout\PluginCore\Transaction\State;
 
 class TransactionTest extends TestCase
 {
+    public function testRequireCurrencyRejectsAMissingCurrency(): void
+    {
+        $transaction = new Transaction();
+        $transaction->id = 1001;
+
+        $this->expectException(TransactionException::class);
+        $this->expectExceptionMessage('Transaction 1001 reports no currency.');
+
+        $transaction->requireCurrency();
+    }
+
+    public function testRequireCurrencyReturnsTheCurrency(): void
+    {
+        $transaction = new Transaction();
+        $transaction->currency = new CurrencyCode('CHF');
+
+        $this->assertSame($transaction->currency, $transaction->requireCurrency());
+    }
+
     public function testToString(): void
     {
         $transaction = new Transaction();

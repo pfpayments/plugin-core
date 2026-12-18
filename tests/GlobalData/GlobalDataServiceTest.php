@@ -7,6 +7,7 @@ namespace PostFinanceCheckout\PluginCore\Tests\GlobalData;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use PostFinanceCheckout\PluginCore\GlobalData\Currency\Currency;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
 use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCollection;
 use PostFinanceCheckout\PluginCore\GlobalData\Exception\GlobalDataException;
 use PostFinanceCheckout\PluginCore\GlobalData\GlobalDataGatewayInterface;
@@ -37,7 +38,7 @@ class GlobalDataServiceTest extends TestCase
 
     public function testGetCurrenciesDelegatesToTheGateway(): void
     {
-        $collection = new CurrencyCollection(new Currency('CHF', 2, 'Swiss Franc', 756));
+        $collection = new CurrencyCollection(new Currency(new CurrencyCode('CHF'), 2, 'Swiss Franc', 756));
 
         $this->gateway->expects($this->once())
             ->method('getCurrencies')

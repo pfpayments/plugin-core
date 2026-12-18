@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PostFinanceCheckout\PluginCore\Transaction\Invoice;
 
+use PostFinanceCheckout\PluginCore\SharedKernel\RequestHeaderAwareInterface;
+use PostFinanceCheckout\PluginCore\SharedKernel\RequestHeaderAwareTrait;
 use PostFinanceCheckout\PluginCore\Log\DomainLoggerTrait;
 use PostFinanceCheckout\PluginCore\Log\LogContext;
 use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
@@ -18,8 +20,9 @@ use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
  * exceptions that are already domain exceptions.
  */
 #[LogContext(domain: 'invoice')]
-class InvoiceService
+class InvoiceService implements RequestHeaderAwareInterface
 {
+    use RequestHeaderAwareTrait;
     use DomainLoggerTrait;
 
     /**

@@ -8,6 +8,7 @@ use PostFinanceCheckout\PluginCore\Address\Address;
 use PostFinanceCheckout\PluginCore\Customer\CompanyDetails;
 use PostFinanceCheckout\PluginCore\Customer\Gender;
 use PostFinanceCheckout\PluginCore\Customer\PersonalDetails;
+use PostFinanceCheckout\PluginCore\GlobalData\Currency\CurrencyCode;
 use PostFinanceCheckout\PluginCore\Localization\LocalizedString;
 use PostFinanceCheckout\PluginCore\Transaction\State as StateEnum;
 use PostFinanceCheckout\PluginCore\Transaction\Transaction;
@@ -34,6 +35,18 @@ trait TransactionMapperTrait
     use LineItemMapperTrait;
     use StateMapperTrait;
     use TokenMapperTrait;
+
+    /**
+     * Related entities this API omits from a transaction unless they are expanded.
+     * Every call whose response is mapped here must request them.
+     */
+    protected const TRANSACTION_EXPAND = [
+        'billingAddress',
+        'lineItems',
+        'paymentConnectorConfiguration.paymentMethodConfiguration',
+        'shippingAddress',
+        'token',
+    ];
 
     /**
      * Maps an SDK payment connector configuration to the immutable payment method
@@ -100,7 +113,9 @@ trait TransactionMapperTrait
             $domain->metaData[(string) $key] = (string) $value;
         }
         $domain->customerId = $sdkTransaction->getCustomerId();
-        $domain->currency = $sdkTransaction->getCurrency();
+        $domain->language = $sdkTransaction->getLanguage();
+        $currency = $sdkTransaction->getCurrency();
+        $domain->currency = $currency !== null ? new CurrencyCode($currency) : null;
 
         $domain->authorizedAmount = $sdkTransaction->getAuthorizationAmount();
         $domain->refundedAmount = $sdkTransaction->getRefundedAmount();

@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PostFinanceCheckout\PluginCore\Log\LoggerInterface;
 use PostFinanceCheckout\PluginCore\Sdk\SdkProvider;
+use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV2\ExpressCheckoutGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV2\InvoiceGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV2\RecurringTransactionGateway;
 use PostFinanceCheckout\PluginCore\Sdk\WebServiceAPIV2\RefundGateway;
@@ -28,6 +29,7 @@ class GatewayWithHeaderTest extends TestCase
     public static function gateways(): array
     {
         return [
+            'express checkout' => [ExpressCheckoutGateway::class],
             'invoice' => [InvoiceGateway::class],
             'recurring transaction' => [RecurringTransactionGateway::class],
             'refund' => [RefundGateway::class],

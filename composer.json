@@ -15,7 +15,7 @@
     },
     "require": {
         "php": ">=8.2",
-        "postfinancecheckout/sdk": "^5.0"
+        "postfinancecheckout/sdk": "^5.3.1"
     },
     "conflict": {
         "psr/log": "<2.0"
